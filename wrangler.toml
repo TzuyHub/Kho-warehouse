@@ -1,0 +1,19 @@
+name = "realkidkey"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+routes = [{ pattern = "realkidkey.site", custom_domain = true }]
+
+# Không ghi id: Cloudflare tự tạo KV khi deploy
+[[kv_namespaces]]
+binding = "KV"
+
+[vars]
+DISCORD_CLIENT_ID = "1584922382127075502"
+DISCORD_GUILD_ID = "1567540732338643165"
+DISCORD_INVITE = "https://discord.gg/zgUPgFbuQ"
+KEY_HOURS = "24"
+# worker.js hiện chưa dùng 2 dòng dưới
+DISCORD_PUBLIC_KEY = "ff0bd33c8058f496dfc6eb4001020930cfa13cf0290864cf2300062893276232"
+ADMIN_USER_ID = "1517380951309549708"
+
+# Không ghi Client Secret vào file này
