@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeonForge</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;700&family=Bungee&display=swap">
+<style>
+:root{--bg:#e8ffef;--card:#fff;--ink:#0a0a0a;--edge:#0a0a0a;--red:#e5132f;--green:#17f564}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0a0a0a;--card:#181818;--ink:#f1fff4;--edge:#139c41}}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{height:100%}
+body{height:100dvh;font:15px/1.6 'Be Vietnam Pro',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,textarea,select{font:inherit;color:inherit}
+input,textarea,select,.b,.msg,details{background:var(--card);border:2px solid var(--edge);border-radius:12px;padding:10px 14px}
+.b{cursor:pointer;font-weight:700;box-shadow:4px 4px 0 var(--edge)}
+.b:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--edge)}
+.b:disabled{opacity:.6}
+.g{background:var(--green);color:#0a0a0a}
+.r{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1{font:clamp(48px,14vw,84px)/1.05 Bungee,Impact,sans-serif;color:var(--green);-webkit-text-stroke:2px #0a0a0a;text-shadow:2px 2px 0 var(--red),4px 4px 0 var(--red),6px 6px 0 var(--red),9px 9px 0 #0a0a0a}
+#auth{min-height:100%;display:grid;place-content:center;justify-items:center;gap:22px;padding:24px;text-align:center}
+#authForm{display:grid;gap:14px;width:min(360px,calc(100vw - 48px))}
+.tabs{display:flex;gap:12px}.tabs .b{flex:1}
+#app{display:grid;grid-template-columns:270px 1fr;grid-template-rows:minmax(0,1fr);height:100%}
+aside{display:flex;flex-direction:column;gap:14px;padding:16px;background:var(--bg);border-right:3px solid var(--edge)}
+#list{flex:1;overflow:auto}
+.row{display:flex;border-radius:8px}
+.row.on{background:var(--green);color:#0a0a0a}
+.row button{background:none;border:0;padding:8px;cursor:pointer}
+.row button:first-child{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:20px;padding:24px max(16px,calc(50% - 400px))}
+#msgs:empty::before{content:"Bạn muốn rèn gì? Ví dụ: làm cửa tự mở bằng ProximityPrompt trong Roblox Studio.";margin:auto;max-width:34ch;text-align:center;font-size:20px;font-weight:700}
+.msg{flex-shrink:0;max-width:92%;align-self:flex-start;box-shadow:5px 5px 0 var(--edge)}
+.msg.user{align-self:flex-end;background:var(--green);color:#0a0a0a}
+.msg.error{border-color:var(--red)}
+p{white-space:pre-wrap;overflow-wrap:anywhere}
+pre{background:#0a0a0a;color:#8affb0;padding:14px;margin:8px 0;border-radius:8px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace}
+.copy{display:block;margin:8px 0 0 auto;padding:2px 10px;font-size:13px}
+#composer{display:flex;gap:12px;align-items:flex-end;padding:14px max(16px,calc(50% - 400px)) 20px}
+textarea{flex:1;min-width:0;resize:none}
+#menu{display:none}
+@media(max-width:720px){
+#app{grid-template-columns:1fr}
+aside{position:fixed;inset:0 auto 0 0;width:270px;z-index:2;transform:translateX(-105%)}
+aside.show{transform:none}
+#menu{display:block;align-self:flex-start;margin:10px}
+#composer{flex-wrap:wrap}textarea{flex-basis:100%}#effort{flex:1}
+}
+</style>
+</head>
+<body>
+<section id="auth">
+  <h1>Neon<br>Forge</h1>
+  <p>Xưởng rèn code Luau, JavaScript, HTML và Python.</p>
+  <form id="authForm">
+    <div class="tabs">
+      <button type="button" class="b" data-mode="login">Đăng nhập</button>
+      <button type="button" class="b" data-mode="register">Đăng ký</button>
+    </div>
+    <input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+    <input id="pw" type="password" placeholder="Mật khẩu (từ 8 ký tự)" aria-label="Mật khẩu" minlength="8" required>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Mã 6 số trong email" aria-label="Mã xác nhận" hidden>
+    <button class="b g" id="go"></button>
+    <p id="note" role="status"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <aside id="side">
+    <button class="b g" id="new">Cuộc trò chuyện mới</button>
+    <div id="list"></div>
+    <details><summary>Nhân Đạo</summary>NeonForge giúp bạn làm game và web của chính mình. Không viết hack, exploit hay mã đánh cắp tài khoản.</details>
+    <button class="b r" id="out">Đăng xuất</button>
+  </aside>
+  <main>
+    <button class="b" id="menu" aria-label="Mở danh sách trò chuyện">☰</button>
+    <div id="msgs"></div>
+    <form id="composer">
+      <textarea id="input" rows="2" placeholder="Nhập tin nhắn" aria-label="Tin nhắn"></textarea>
+      <select id="effort" aria-label="Mức nỗ lực">
+        <option value="low">Nhanh</option>
+        <option value="medium" selected>Cân bằng</option>
+        <option value="high">Suy nghĩ sâu</option>
+      </select>
+      <button class="b g">Gửi</button>
+    </form>
+  </main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || "" });
+let token = localStorage.getItem("token") || "", cid = null, view = 0, mode = "login", busy = false;
+
+async function api(path, body, method = body ? "POST" : "GET") {
+  const r = await fetch("/api/" + path, {
+    method,
+    headers: { "content-type": "application/json", authorization: "Bearer " + token },
+    body: body && JSON.stringify(body)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (r.ok) return d;
+  if (r.status === 401 && token) signOut();
+  throw Error(d.error || "Không kết nối được máy chủ.");
+}
+
+function show() {
+  $("#auth").hidden = !!token;
+  $("#app").hidden = !token;
+  if (token) loadList();
+}
+function signOut() {
+  token = "";
+  localStorage.removeItem("token");
+  newChat();
+  show();
+}
+function setMode(m) {
+  mode = m;
+  $("#code").hidden = m !== "verify";
+  $("#go").textContent = { login: "Đăng nhập", register: "Gửi mã 6 số", verify: "Tạo tài khoản" }[m];
+  document.querySelectorAll("[data-mode]").forEach(t => t.classList.toggle("r", (t.dataset.mode === "login") === (m === "login")));
+  $("#note").textContent = "";
+}
+
+function add(role, text) {
+  const m = el("div", "msg " + role);
+  text.split("```").forEach((part, i) => {
+    if (i % 2) {
+      const code = part.replace(/^[\w+-]*\n/, "");
+      const copy = el("button", "b r copy", "Chép mã");
+      copy.onclick = () => navigator.clipboard.writeText(code).then(() => copy.textContent = "Đã chép");
+      m.append(copy, el("pre", "", code));
+    } else if (part.trim()) m.append(el("p", "", part.trim()));
+  });
+  $("#msgs").append(m);
+  m.scrollIntoView({ block: "start" });
+  return m;
+}
+
+async function loadList() {
+  const list = await api("convs").catch(() => null);
+  if (!list) return;
+  $("#list").replaceChildren(...list.map(c => {
+    const row = el("div", c.id === cid ? "row on" : "row");
+    const title = el("button", "", c.title), del = el("button", "", "✕");
+    del.ariaLabel = "Xóa cuộc trò chuyện";
+    title.onclick = () => openConv(c.id);
+    del.onclick = async () => {
+      if (!confirm("Xóa cuộc trò chuyện này?")) return;
+      await api("convs/" + c.id, null, "DELETE");
+      c.id === cid ? newChat() : loadList();
+    };
+    row.append(title, del);
+    return row;
+  }));
+}
+function clearView() {
+  view++;
+  $("#msgs").replaceChildren();
+  $("#side").classList.remove("show");
+}
+function newChat() {
+  cid = null;
+  clearView();
+  if (token) loadList();
+}
+async function openConv(id) {
+  clearView();
+  cid = id;
+  const v = view;
+  const msgs = await api("convs/" + id).catch(() => []);
+  if (v !== view) return;
+  msgs.forEach(m => add(m.role, m.content));
+  loadList();
+}
+
+document.querySelectorAll("[data-mode]").forEach(t => t.onclick = () => setMode(t.dataset.mode));
+$("#authForm").onsubmit = async e => {
+  e.preventDefault();
+  const body = { email: $("#email").value, password: $("#pw").value, code: $("#code").value };
+  $("#go").disabled = true;
+  $("#note").textContent = "";
+  try {
+    const d = await api(mode, body);
+    if (mode === "register") {
+      setMode("verify");
+      $("#note").textContent = "Đã gửi mã, kiểm tra hộp thư của bạn.";
+    } else {
+      token = d.token;
+      localStorage.setItem("token", token);
+      $("#authForm").reset();
+      setMode("login");
+      show();
+    }
+  } catch (x) { $("#note").textContent = x.message; }
+  $("#go").disabled = false;
+};
+
+$("#composer").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("#input").value.trim();
+  if (!text || busy) return;
+  busy = true;
+  $("#input").value = "";
+  const v = view;
+  add("user", text);
+  const wait = add("assistant", "Đang rèn câu trả lời…");
+  try {
+    const d = await api("chat", { cid, message: text, effort: $("#effort").value });
+    if (v === view) { wait.remove(); cid = d.cid; add("assistant", d.reply); }
+    loadList();
+  } catch (x) {
+    if (v === view) { wait.remove(); add("error", x.message); $("#input").value = text; }
+  }
+  busy = false;
+};
+$("#input").onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#composer").requestSubmit(); }
+};
+$("#new").onclick = newChat;
+$("#out").onclick = () => { api("logout", {}).catch(() => {}); signOut(); };
+$("#menu").onclick = () => $("#side").classList.toggle("show");
+$("main").onclick = e => { if (e.target.id !== "menu") $("#side").classList.remove("show"); };
+
+setMode("login");
+show();
+</script>
+</body>
+</html>
