@@ -1,7 +1,7 @@
-name = "realkidkey"
+name = "kho-warehouse"
 main = "worker.js"
 compatibility_date = "2026-12-01"
-routes = [{ pattern = "realkidkey.site", custom_domain = true }]
+workers_dev = true
 
 # Không ghi id: Cloudflare tự tạo KV khi deploy
 [[kv_namespaces]]
