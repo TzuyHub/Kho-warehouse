@@ -1,19 +1,27 @@
-name = "kho-warehouse"
-main = "worker.js"
+# Chạy lần lượt trong thư mục này:
+# 1) npx wrangler login
+# 2) npx wrangler d1 execute neonforge --remote --file=schema.sql   (bỏ qua nếu đã chạy trong Console)
+# 3) npx wrangler secret put RESEND_API_KEY
+# 4) npx wrangler secret put AI_API_KEY
+# 5) npx wrangler deploy
+name = "neonforge"
+main = "src/worker.js"
 compatibility_date = "2026-12-01"
-workers_dev = true
+account_id = "b63480d9f165eda188a23942edd4aa9b"
 
-# Không ghi id: Cloudflare tự tạo KV khi deploy
-[[kv_namespaces]]
-binding = "KV"
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "neonforge"  # sửa lại nếu bạn đặt tên database khác
+database_id = "dff290e4-42b8-41be-9ad6-b96a95d2f94f"
 
 [vars]
-DISCORD_CLIENT_ID = "1584922382127075502"
-DISCORD_GUILD_ID = "1567540732338643165"
-DISCORD_INVITE = "https://discord.gg/zgUPgFbuQ"
-KEY_HOURS = "24"
-# worker.js hiện chưa dùng 2 dòng dưới
-DISCORD_PUBLIC_KEY = "ff0bd33c8058f496dfc6eb4001020930cfa13cf0290864cf2300062893276232"
-ADMIN_USER_ID = "1517380951309549708"
-
-# Không ghi Client Secret vào file này
+MAIL_FROM = "NeonForge <onboarding@resend.dev>"
+# API tương thích OpenAI (OpenRouter, OpenAI...)
+AI_BASE_URL = "https://openrouter.ai/api/v1"
+# Thay bằng tên model, xem ở openrouter.ai/models
+AI_MODEL = "DIEN_TEN_MODEL"
+# Đổi thành "1" nếu model hỗ trợ reasoning_effort
+SEND_EFFORT = "0"
