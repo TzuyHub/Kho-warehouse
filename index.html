@@ -50,11 +50,17 @@ progress{width:100%;height:16px;accent-color:var(--green)}
 .link{background:none;border:0;cursor:pointer;text-decoration:underline}
 #chips{display:flex;flex-wrap:wrap;gap:10px;padding:0 max(16px,calc(50% - 400px))}
 #chips .b{padding:4px 10px;font-size:13px;max-width:100%;overflow-wrap:anywhere}
-.thumb{display:block;max-width:min(240px,100%);margin-bottom:6px;border-radius:8px}
+.thumb{width:88px;height:88px;object-fit:cover;margin:0 6px 6px 0;border-radius:8px}
 #users{display:grid;gap:14px;max-height:55dvh;overflow:auto;padding:0 6px 6px 0}
 .acct{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px;border-bottom:2px solid var(--edge)}
 .acct p{flex-basis:100%;overflow-wrap:anywhere}
 .acct .b{padding:4px 10px;font-size:13px}
+#effort{display:flex;gap:3px;min-width:0;padding:3px;background:var(--card);border:2px solid var(--edge);border-radius:12px;box-shadow:4px 4px 0 var(--edge)}
+#effort label{flex:1;cursor:pointer}
+#effort input{position:absolute;opacity:0;pointer-events:none}
+#effort span{display:block;padding:6px 10px;border-radius:8px;text-align:center;white-space:nowrap;font-size:13px;font-weight:700}
+#effort :checked+span{background:var(--red);color:#fff}
+#effort :focus-visible+span{outline:3px solid var(--red)}
 @media(max-width:720px){
 #app{grid-template-columns:1fr}
 aside{position:fixed;inset:0 auto 0 0;width:270px;z-index:2;transform:translateX(-105%)}
@@ -101,11 +107,11 @@ aside.show{transform:none}
       <textarea id="input" rows="2" placeholder="Nhập tin nhắn" aria-label="Tin nhắn"></textarea>
       <button type="button" class="b" id="attach" aria-label="Đính kèm ảnh hoặc file">📎</button>
       <input type="file" id="file" multiple hidden>
-      <select id="effort" aria-label="Mức nỗ lực">
-        <option value="low">Nhanh</option>
-        <option value="medium" selected>Cân bằng</option>
-        <option value="high">Suy nghĩ sâu</option>
-      </select>
+      <fieldset id="effort" aria-label="Mức nỗ lực">
+        <label><input type="radio" name="effort" value="low"><span>⚡ Nhanh</span></label>
+        <label><input type="radio" name="effort" value="medium" checked><span>Cân bằng</span></label>
+        <label><input type="radio" name="effort" value="high"><span>🧠 Sâu</span></label>
+      </fieldset>
       <button class="b g">Gửi</button>
     </form>
   </main>
@@ -116,7 +122,7 @@ aside.show{transform:none}
   <input id="name" maxlength="30" placeholder="Tên hiển thị" aria-label="Tên hiển thị">
   <button class="b g" id="saveName">Đổi tên hiển thị</button>
   <p>Email: <strong id="myEmail"></strong></p>
-  <p>Token chính hôm nay</p>
+  <p>Token chính còn lại hôm nay</p>
   <progress id="meter" max="1" value="0"></progress>
   <p id="usage"></p>
   <button class="b" id="changePw">Đổi / quên mật khẩu</button>
@@ -154,7 +160,12 @@ async function api(path, body, method = body ? "POST" : "GET") {
 function show() {
   $("#auth").hidden = !!token;
   $("#app").hidden = !token;
-  if (token) { loadList(); loadMe(); }
+  if (token) {
+    loadList();
+    loadMe();
+    const id = new URLSearchParams(location.search).get("NeonForge");
+    if (id && /^\w{1,64}$/.test(id)) openConv(id);
+  }
 }
 function signOut() {
   token = "";
@@ -175,8 +186,8 @@ async function loadMe() {
   $("#myEmail").textContent = me.email;
   role = me.role;
   $("#manage").hidden = !["owner", "mod"].includes(role);
-  $("#meter").value = me.used / me.daily;
-  $("#usage").textContent = n(me.used) + " / " + n(me.daily) + " token" + (me.used >= me.daily ? " · đang dùng dự phòng" : "");
+  $("#meter").value = 1 - me.used / me.daily;
+  $("#usage").textContent = "Còn " + n(me.daily - me.used) + " / " + n(me.daily) + " token (đã dùng " + n(me.used) + ")" + (me.used >= me.daily ? " · đang dùng dự phòng" : "");
 }
 const note = t => $("#note").textContent = t;
 function setMode(m) {
@@ -266,15 +277,19 @@ function clearView() {
 }
 function newChat() {
   cid = null;
+  setUrl(null);
   clearView();
   if (token) loadList();
 }
+const setUrl = id => history.replaceState(null, "", id ? "chat?NeonForge=" + id : "./");
 async function openConv(id) {
   clearView();
   cid = id;
+  setUrl(id);
   const v = view;
-  const msgs = await api("convs/" + id).catch(() => []);
+  const msgs = await api("convs/" + id).catch(() => null);
   if (v !== view) return;
+  if (!msgs) { newChat(); add("error", "Không mở được cuộc trò chuyện này."); return; }
   msgs.forEach(m => add(m.role, m.content, JSON.parse(m.files || "[]")));
   loadList();
 }
@@ -323,7 +338,7 @@ async function loadUsers() {
   const list = await api("users").catch(x => ($("#adminNote").textContent = x.message, []));
   $("#users").replaceChildren(...list.map(u => {
     const row = el("div", "acct");
-    row.append(el("p", "", `${u.username} · ${ROLE[u.role]} · ${u.used.toLocaleString("vi-VN")} token\n${u.email || "chưa có email"}`));
+    row.append(el("p", "", `${u.username} · ${ROLE[u.role]} · đã dùng ${u.used.toLocaleString("vi-VN")} token\n${u.email || "chưa có email"}`));
     if (u.role === "owner") return row;
     const act = (label, cls, action) => {
       const button = el("button", cls, label);
@@ -357,8 +372,8 @@ $("#composer").onsubmit = async e => {
   add("user", text, sent);
   const wait = add("assistant", "Đang trả lời…");
   try {
-    const d = await api("chat", { cid, message: text, files: sent, effort: $("#effort").value });
-    if (v === view) { wait.remove(); cid = d.cid; add("assistant", d.reply); }
+    const d = await api("chat", { cid, message: text, files: sent, effort: $("#effort input:checked").value });
+    if (v === view) { wait.remove(); cid = d.cid; setUrl(cid); add("assistant", d.reply); }
     loadList();
   } catch (x) {
     if (v === view) { wait.remove(); add("error", x.message); $("#input").value = text; files = sent; chips(); }
