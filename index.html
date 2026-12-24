@@ -123,10 +123,12 @@ aside.show{transform:none}
 <script>
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || "" });
+// GitHub Pages is static, so from there the API lives on the Worker.
+const API = location.hostname.endsWith("github.io") ? "https://kho-warehouse.duy889652.workers.dev" : "";
 let token = localStorage.getItem("token") || "", cid = null, view = 0, mode = "login", busy = false;
 
 async function api(path, body, method = body ? "POST" : "GET") {
-  const r = await fetch("/api/" + path, {
+  const r = await fetch(API + "/api/" + path, {
     method,
     headers: { "content-type": "application/json", authorization: "Bearer " + token },
     body: body && JSON.stringify(body)
