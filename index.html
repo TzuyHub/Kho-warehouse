@@ -132,6 +132,8 @@ aside.show{transform:none}
 
 <dialog id="admin">
   <h2>Quản trị</h2>
+  <button class="b g" id="health">Kiểm tra hệ thống</button>
+  <div id="checks"></div>
   <div id="users"></div>
   <p id="adminNote" role="status"></p>
   <button class="b" id="adminClose">Đóng</button>
@@ -150,7 +152,7 @@ async function api(path, body, method = body ? "POST" : "GET") {
     method,
     headers: { "content-type": "application/json", authorization: "Bearer " + token },
     body: body && JSON.stringify(body)
-  });
+  }).catch(() => { throw Error("Mất kết nối tới máy chủ."); });
   const d = await r.json().catch(() => ({}));
   if (r.ok) return d;
   if (r.status === 401 && token) signOut();
@@ -242,11 +244,12 @@ async function readAttachment(f) {
   }
   if (f.size > 100000) throw Error(f.name + ": file chữ tối đa 100 KB.");
   const data = await f.text();
-  if (data.includes("\0")) throw Error(f.name + ": chỉ nhận ảnh và file chữ/code.");
+  if (f.type === "application/pdf" || /[\0\uFFFD]/.test(data)) throw Error(f.name + ": chỉ nhận ảnh và file chữ/code.");
   return { type: "text", name: f.name, data };
 }
 $("#attach").onclick = () => $("#file").click();
 $("#file").onchange = async e => {
+  if (e.target.files.length > 4 - files.length) alert("Mỗi tin tối đa 4 tệp.");
   for (const f of [...e.target.files].slice(0, 4 - files.length)) {
     try { files.push(await readAttachment(f)); } catch (x) { alert(x.message); }
   }
@@ -263,7 +266,7 @@ async function loadList() {
     title.onclick = () => openConv(c.id);
     del.onclick = async () => {
       if (!confirm("Xóa cuộc trò chuyện này?")) return;
-      await api("convs/" + c.id, null, "DELETE");
+      await api("convs/" + c.id, null, "DELETE").catch(x => alert(x.message));
       c.id === cid ? newChat() : loadList();
     };
     row.append(title, del);
@@ -356,8 +359,13 @@ async function loadUsers() {
     return row;
   }));
 }
-$("#manage").onclick = () => { $("#adminNote").textContent = ""; loadUsers(); $("#admin").showModal(); };
+$("#manage").onclick = () => { $("#adminNote").textContent = ""; $("#health").hidden = role !== "owner"; $("#checks").replaceChildren(); loadUsers(); $("#admin").showModal(); };
 $("#adminClose").onclick = () => $("#admin").close();
+$("#health").onclick = async () => {
+  $("#checks").replaceChildren(el("p", "", "Đang kiểm tra…"));
+  const list = await api("health", {}).catch(x => [{ name: "Máy chủ", ok: false, note: x.message }]);
+  $("#checks").replaceChildren(...list.map(c => el("p", "", (c.ok ? "✅ " : "❌ ") + c.name + ": " + c.note)));
+};
 
 $("#composer").onsubmit = async e => {
   e.preventDefault();
