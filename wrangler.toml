@@ -1,27 +1,18 @@
-# Chạy lần lượt trong thư mục này:
-# 1) npx wrangler login
-# 2) npx wrangler d1 execute neonforge --remote --file=schema.sql   (bỏ qua nếu đã chạy trong Console)
-# 3) npx wrangler secret put RESEND_API_KEY
-# 4) npx wrangler secret put AI_API_KEY
-# 5) npx wrangler deploy
-name = "neonforge"
+name = "kho-warehouse"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
-account_id = "b63480d9f165eda188a23942edd4aa9b"
 
 [assets]
 directory = "./public"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "neonforge"  # sửa lại nếu bạn đặt tên database khác
+database_name = "neonforge"
 database_id = "dff290e4-42b8-41be-9ad6-b96a95d2f94f"
 
 [vars]
-MAIL_FROM = "NeonForge <onboarding@resend.dev>"
-# API tương thích OpenAI (OpenRouter, OpenAI...)
 AI_BASE_URL = "https://openrouter.ai/api/v1"
-# Thay bằng tên model, xem ở openrouter.ai/models
-AI_MODEL = "DIEN_TEN_MODEL"
-# Đổi thành "1" nếu model hỗ trợ reasoning_effort
+AI_MODEL = "openrouter/free"
 SEND_EFFORT = "0"
+DAILY_TOKENS = "1000000"
+RESERVE_PERCENT = "670"
