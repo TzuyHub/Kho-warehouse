@@ -43,6 +43,14 @@ pre{background:#0a0a0a;color:#8affb0;padding:14px;margin:8px 0;border-radius:8px
 #composer{display:flex;gap:12px;align-items:flex-end;padding:14px max(16px,calc(50% - 400px)) 20px}
 textarea{flex:1;min-width:0;resize:none}
 #menu{display:none}
+dialog{margin:auto;width:min(360px,calc(100vw - 32px));padding:20px;background:var(--card);color:var(--ink);border:2px solid var(--edge);border-radius:16px;box-shadow:6px 6px 0 var(--edge)}
+dialog[open]{display:grid;gap:12px}
+dialog::backdrop{background:#000a}
+progress{width:100%;height:16px;accent-color:var(--green)}
+.link{background:none;border:0;cursor:pointer;text-decoration:underline}
+#chips{display:flex;flex-wrap:wrap;gap:10px;padding:0 max(16px,calc(50% - 400px))}
+#chips .b{padding:4px 10px;font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.thumb{display:block;max-width:min(240px,100%);margin-bottom:6px;border-radius:8px}
 @media(max-width:720px){
 #app{grid-template-columns:1fr}
 aside{position:fixed;inset:0 auto 0 0;width:270px;z-index:2;transform:translateX(-105%)}
@@ -61,10 +69,13 @@ aside.show{transform:none}
       <button type="button" class="b" data-mode="login">Đăng nhập</button>
       <button type="button" class="b" data-mode="register">Đăng ký</button>
     </div>
-    <input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
-    <input id="pw" type="password" placeholder="Mật khẩu (từ 8 ký tự)" aria-label="Mật khẩu" minlength="8" required>
-    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Mã 6 số trong email" aria-label="Mã xác nhận" hidden>
+    <input id="user" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập" autocomplete="username" autocapitalize="off" required>
+    <input id="email" aria-label="Email" autocomplete="email" autocapitalize="off" required>
+    <input id="pw" type="password" aria-label="Mật khẩu" minlength="8" required>
+    <input id="pw2" type="password" placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password" required>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Mã 6 số trong email" aria-label="Mã xác nhận" required>
     <button class="b g" id="go"></button>
+    <button type="button" class="link" id="forgot">Quên mật khẩu?</button>
     <p id="note" role="status"></p>
   </form>
 </section>
@@ -74,13 +85,18 @@ aside.show{transform:none}
     <button class="b g" id="new">Cuộc trò chuyện mới</button>
     <div id="list"></div>
     <details><summary>Nhân Đạo</summary>NeonForge giúp bạn làm game và web của chính mình. Không viết hack, exploit hay mã đánh cắp tài khoản.</details>
+    <strong id="who"></strong>
+    <button class="b" id="gear">⚙ Cài đặt</button>
     <button class="b r" id="out">Đăng xuất</button>
   </aside>
   <main>
     <button class="b" id="menu" aria-label="Mở danh sách trò chuyện">☰</button>
     <div id="msgs"></div>
+    <div id="chips"></div>
     <form id="composer">
       <textarea id="input" rows="2" placeholder="Nhập tin nhắn" aria-label="Tin nhắn"></textarea>
+      <button type="button" class="b" id="attach" aria-label="Đính kèm ảnh hoặc file">📎</button>
+      <input type="file" id="file" multiple hidden>
       <select id="effort" aria-label="Mức nỗ lực">
         <option value="low">Nhanh</option>
         <option value="medium" selected>Cân bằng</option>
@@ -90,6 +106,19 @@ aside.show{transform:none}
     </form>
   </main>
 </div>
+
+<dialog id="settings">
+  <h2>Cài đặt</h2>
+  <input id="name" maxlength="30" placeholder="Tên hiển thị" aria-label="Tên hiển thị">
+  <button class="b g" id="saveName">Đổi tên hiển thị</button>
+  <p>Email: <strong id="myEmail"></strong></p>
+  <p>Token chính hôm nay</p>
+  <progress id="meter" max="1" value="0"></progress>
+  <p id="usage"></p>
+  <button class="b" id="changePw">Đổi / quên mật khẩu</button>
+  <button class="b r" id="close">Đóng</button>
+  <p id="setNote" role="status"></p>
+</dialog>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -111,24 +140,45 @@ async function api(path, body, method = body ? "POST" : "GET") {
 function show() {
   $("#auth").hidden = !!token;
   $("#app").hidden = !token;
-  if (token) loadList();
+  if (token) { loadList(); loadMe(); }
 }
 function signOut() {
   token = "";
   localStorage.removeItem("token");
+  $("#settings").close();
+  files = [];
+  chips();
   newChat();
   show();
 }
+async function loadMe() {
+  const me = await api("me").catch(() => null);
+  if (!me) return;
+  const n = x => x.toLocaleString("vi-VN");
+  $("#who").textContent = $("#name").value = me.name;
+  $("#myEmail").textContent = me.email;
+  $("#meter").value = me.used / me.daily;
+  $("#usage").textContent = n(me.used) + " / " + n(me.daily) + " token" + (me.used >= me.daily ? " · đang dùng dự phòng" : "");
+}
+const note = t => $("#note").textContent = t;
 function setMode(m) {
   mode = m;
-  $("#code").hidden = m !== "verify";
-  $("#go").textContent = { login: "Đăng nhập", register: "Gửi mã 6 số", verify: "Tạo tài khoản" }[m];
-  document.querySelectorAll("[data-mode]").forEach(t => t.classList.toggle("r", (t.dataset.mode === "login") === (m === "login")));
-  $("#note").textContent = "";
+  const shown = { login: "email pw", register: "user email pw pw2", verify: "email code", forgot: "email", reset: "email code pw pw2" }[m].split(" ");
+  document.querySelectorAll("#authForm input").forEach(i => i.disabled = i.hidden = !shown.includes(i.id));
+  $("#email").type = m === "login" ? "text" : "email";
+  $("#email").placeholder = m === "login" ? "Email hoặc tên đăng nhập" : "Email";
+  $("#pw").placeholder = m === "reset" ? "Mật khẩu mới (từ 8 ký tự)" : "Mật khẩu (từ 8 ký tự)";
+  $("#pw").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("#forgot").hidden = m !== "login";
+  $("#go").textContent = { login: "Đăng nhập", register: "Đăng ký", verify: "Xác nhận mã", forgot: "Gửi mã 6 số", reset: "Đặt lại mật khẩu" }[m];
+  const onLogin = !["register", "verify"].includes(m);
+  document.querySelectorAll("[data-mode]").forEach(t => t.classList.toggle("r", (t.dataset.mode === "login") === onLogin));
+  note("");
 }
 
-function add(role, text) {
+function add(role, text, attached = []) {
   const m = el("div", "msg " + role);
+  attached.forEach(f => m.append(f.type === "image" ? Object.assign(el("img", "thumb"), { src: f.data, alt: f.name }) : el("p", "", "📄 " + f.name)));
   text.split("```").forEach((part, i) => {
     if (i % 2) {
       const code = part.replace(/^[\w+-]*\n/, "");
@@ -142,6 +192,38 @@ function add(role, text) {
   return m;
 }
 
+let files = [];
+function chips() {
+  $("#chips").replaceChildren(...files.map((f, i) => {
+    const c = el("button", "b", f.name + " ✕");
+    c.onclick = () => { files.splice(i, 1); chips(); };
+    return c;
+  }));
+}
+async function readAttachment(f) {
+  if (f.type.startsWith("image/")) {
+    const img = await createImageBitmap(f);
+    const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+    const cv = Object.assign(document.createElement("canvas"), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+    const g = cv.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    return { type: "image", name: f.name, data: cv.toDataURL("image/jpeg", 0.75) };
+  }
+  if (f.size > 100000) throw Error(f.name + ": file chữ tối đa 100 KB.");
+  const data = await f.text();
+  if (data.includes("\0")) throw Error(f.name + ": chỉ nhận ảnh và file chữ/code.");
+  return { type: "text", name: f.name, data };
+}
+$("#attach").onclick = () => $("#file").click();
+$("#file").onchange = async e => {
+  for (const f of [...e.target.files].slice(0, 4 - files.length)) {
+    try { files.push(await readAttachment(f)); } catch (x) { alert(x.message); }
+  }
+  e.target.value = "";
+  chips();
+};
 async function loadList() {
   const list = await api("convs").catch(() => null);
   if (!list) return;
@@ -175,47 +257,67 @@ async function openConv(id) {
   const v = view;
   const msgs = await api("convs/" + id).catch(() => []);
   if (v !== view) return;
-  msgs.forEach(m => add(m.role, m.content));
+  msgs.forEach(m => add(m.role, m.content, JSON.parse(m.files || "[]")));
   loadList();
 }
 
 document.querySelectorAll("[data-mode]").forEach(t => t.onclick = () => setMode(t.dataset.mode));
 $("#authForm").onsubmit = async e => {
   e.preventDefault();
-  const body = { email: $("#email").value, password: $("#pw").value, code: $("#code").value };
+  if (!$("#pw2").hidden && $("#pw").value !== $("#pw2").value) return note("Mật khẩu nhập lại không khớp.");
+  const body = { username: $("#user").value, email: $("#email").value, password: $("#pw").value, code: $("#code").value };
   $("#go").disabled = true;
-  $("#note").textContent = "";
+  note("Đang xử lý…");
   try {
     const d = await api(mode, body);
-    if (mode === "register") {
-      setMode("verify");
-      $("#note").textContent = "Đã gửi mã, kiểm tra hộp thư của bạn.";
-    } else {
+    if (d.token) {
       token = d.token;
       localStorage.setItem("token", token);
       $("#authForm").reset();
       setMode("login");
       show();
+    } else {
+      setMode(mode === "register" ? "verify" : "reset");
+      note("Đã gửi mã 6 số, xem hộp thư (cả thư rác).");
     }
-  } catch (x) { $("#note").textContent = x.message; }
+  } catch (x) { note(x.message); }
   $("#go").disabled = false;
+};
+$("#forgot").onclick = () => { setMode("forgot"); $("#pw").value = $("#pw2").value = ""; };
+$("#gear").onclick = () => { $("#setNote").textContent = ""; loadMe(); $("#settings").showModal(); };
+$("#close").onclick = () => $("#settings").close();
+$("#saveName").onclick = async () => {
+  try {
+    await api("name", { name: $("#name").value });
+    $("#setNote").textContent = "Đã lưu.";
+    loadMe();
+  } catch (x) { $("#setNote").textContent = x.message; }
+};
+$("#changePw").onclick = () => {
+  const email = $("#myEmail").textContent;
+  $("#out").click();
+  setMode("forgot");
+  $("#email").value = email;
 };
 
 $("#composer").onsubmit = async e => {
   e.preventDefault();
   const text = $("#input").value.trim();
-  if (!text || busy) return;
+  if ((!text && !files.length) || busy) return;
   busy = true;
+  const sent = files;
+  files = [];
+  chips();
   $("#input").value = "";
   const v = view;
-  add("user", text);
+  add("user", text, sent);
   const wait = add("assistant", "Đang rèn câu trả lời…");
   try {
-    const d = await api("chat", { cid, message: text, effort: $("#effort").value });
+    const d = await api("chat", { cid, message: text, files: sent, effort: $("#effort").value });
     if (v === view) { wait.remove(); cid = d.cid; add("assistant", d.reply); }
     loadList();
   } catch (x) {
-    if (v === view) { wait.remove(); add("error", x.message); $("#input").value = text; }
+    if (v === view) { wait.remove(); add("error", x.message); $("#input").value = text; files = sent; chips(); }
   }
   busy = false;
 };
