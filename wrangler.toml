@@ -1,18 +1,10 @@
-name = "kho-warehouse"
-main = "src/worker.js"
+name = "aethercode-helium-proxy"
+main = "cloudflare-worker.js"
 compatibility_date = "2026-12-01"
 
-[assets]
-directory = "./public"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "neonforge"
-database_id = "dff290e4-42b8-41be-9ad6-b96a95d2f94f"
-
 [vars]
-AI_BASE_URL = "https://openrouter.ai/api/v1"
-AI_MODEL = "openrouter/free"
-SEND_EFFORT = "0"
-DAILY_TOKENS = "1000000"
-RESERVE_PERCENT = "670"
+ALLOWED_ORIGIN = "*"
+
+# Khuyến nghị đặt secret phía Cloudflare (KHÔNG ghi API key trực tiếp vào tệp này):
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put ACCESS_KEY
